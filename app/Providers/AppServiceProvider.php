@@ -7,6 +7,10 @@ use Illuminate\Support\Facades\Gate;
 use App\Models\User;
 use App\Models\Product;
 use App\Policies\ProductPolicy;
+use Illuminate\Support\Str;
+use Dedoc\Scramble\Scramble;
+use Illuminate\Routing\Route;
+
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -43,5 +47,14 @@ class AppServiceProvider extends ServiceProvider
 
         // Policy untuk Product model (untuk complex authorization logic)
         Gate::policy(Product::class, ProductPolicy::class);
+
+        Scramble::configure()
+            ->routes(function (Route $route) {
+             return Str::startsWith($route->uri, 'api/');
+        });
+
+        Gate::define('viewApiDocs', function () {
+            return true;
+        });
     }
 }

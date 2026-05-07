@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 
+use App\Http\Requests\StoreProductRequest;
 use App\Models\Product;
 use App\Models\User;
 use App\Models\Kategori;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 class ProductController extends Controller
 {
@@ -17,25 +20,28 @@ class ProductController extends Controller
         return view('product.index', compact('products'));
     }
 
-    public function store(Request $request)
+    public function store(StoreProductRequest $request)
     {
-        // Validasi input produk termasuk category_id
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'quantity' => 'required|integer',
-            'price' => 'required|numeric',
-            'user_id' => 'required|exists:users,id',
-            'category_id' => 'nullable|exists:kategori,id', // category_id boleh kosong atau harus ada di tabel kategoris
-        ]);
+        try {
+            $validated = $request->validated();
 
-        // Map 'quantity' dari form ke 'qty' di database (sesuai kolom di tabel)
-        $validated['qty'] = $validated['quantity'];
-        unset($validated['quantity']);
+            $validated['user_id'] = Auth::id();
 
-        // Buat product baru dengan data yang sudah divalidasi
-        $product = Product::create($validated);
+            $product = Product::create($validated);
 
-        return redirect()->route('product.index')->with('success', 'Product created successfully.');
+            Log::info('Menambah data produk', [
+                'list' => $product
+            ]);
+
+            return response()->json([
+                'message' => 'Produk berhasil ditambahkan!!',
+                'data' => $product,
+            ], 201);
+        } catch (\Throwable $e) {
+            Log::error('Error saat menambah product', [
+                'message' => $e->getMessage(),
+            ]);
+        }
     }
 
     public function create()
@@ -50,11 +56,27 @@ class ProductController extends Controller
         return view('product.create', compact('users', 'categories'));
     }
 
-    public function show($id)
+    public function show(int $id)
     {
-        $product = Product::findOrFail($id);
+        try {
+        $product = Product::with('category')->find($id);
 
-        return view('product.view', compact('product'));
+        if (!$product)
+        {
+            return response()->json([
+                'message' => 'Product tidak ditemukan',
+            ], 404);
+        }
+
+            return response()->json([
+                'message' => 'Product retrieved successfully',
+                'data' => $product
+            ], 200);
+        } catch (\Throwable $e) {
+            Log::error('Gagal mengambil data produk', [
+                'message' => $e->getMessage(),
+            ]);
+        }
     }
 
     public function update(Request $request, $id)
